@@ -35,24 +35,24 @@ variable "project_name" {
 # Variable entries as YAML
 # settings:
 #   cluster_type: "REPLICASET"          # (Optional) REPLICASET | SHARDED | GEOSHARDED. Default: "REPLICASET"
-#   major_version: 7.0                  # (Optional) MongoDB major version. Default: null (uses Atlas default)
+#   major_version: "7.0"                  # (Optional) MongoDB major version. Default: null (uses Atlas default)
 #   termination_protection: true        # (Optional) Enable termination protection. Default: null
 #   version_release: "LTS"              # (Optional) LTS | CONTINUOUS. Default: "LTS"
 #   encryption_at_rest_enabled: false   # (Optional) Enable encryption at rest. Default: false
-#   encryption_at_rest_provider: "GCP"  # (Optional) AWS | GCP | AZURE. Default: "GCP" for this module
-#   cloud_provider: "GCP"               # (Optional) Default cloud provider for backup export/copy. Default: "GCP" for this module
+#   encryption_at_rest_provider: "GCP"  # (Optional) Set GCP explicitly for GCP encryption keys. Omitted fallback: "AWS".
+#   cloud_provider: "GCP"  # (Optional) Default for backup copy/export. Omitted fallback: AWS. Verify export destination support.
 #   bi_connector:
 #     enabled: false                    # (Optional) Enable BI Connector. Default: false
 #     read_preference: "secondary"      # (Optional) primary | secondary | primaryPreferred | secondaryPreferred | nearest
 #   admin_user:
-#     enabled: false                    # (Optional) Create Atlas admin user. Default: false
+#     enabled: false  # Leave false: this wrapper constructs a Secret Manager secret ID containing "/" (rejected by Google).
 #     username: "my-admin"              # (Optional) Username. Default: auto-generated
 #     auth_database: "admin"            # (Optional) Authentication database. Default: "admin"
-#     use_external_rotation: false      # (Optional) Use external rotation manager for the password. Default: false
-#     rotation_lambda_name: ""          # (Optional) External rotator identifier (e.g. Lambda name). Required when use_external_rotation is true
-#     rotation_period: 90               # (Optional) External rotation period in days. Default: 90
-#     rotation_duration: "1h"           # (Optional) Duration for external rotator execution. Default: "1h"
-#     password_rotation_period: 90      # (Optional) Terraform time_rotating period in days. Default: 90
+#     use_external_rotation: false  # Legacy input; the module does not read this flag.
+#     rotation_lambda_name: ""  # (Optional) Nonempty disables Terraform-managed password rotation; configure any external rotator independently. Default: "".
+#     rotation_period: 90  # Legacy field consumed by the AWS wrapper only; this module does not use it.
+#     rotation_duration: "1h"  # Legacy field consumed by the AWS wrapper only; this module does not use it.
+#     password_rotation_period: 90  # (Optional) Terraform-managed rotation in days when rotation_lambda_name is empty. Default: 90.
 #     kms_key_id: "projects/.../..."    # (Optional) Google KMS crypto key resource name for Secret Manager CMEK
 #     secret_replication_locations: []  # (Optional) List of GCP regions for user-managed replication. Default: [] (auto replication)
 #   advanced:
@@ -72,7 +72,7 @@ variable "project_name" {
 #     minute_of_hour: 0                # (Optional) Backup minute 0-59. Default: 0
 #     restore_window_days: 1           # (Optional) Restore window in days. Default: 1
 #     auto_export: false               # (Optional) Enable automatic export. Default: null
-#     export_prefix: false             # (Optional) Use org and group names in export prefix. Default: null
+#     export_prefix: false  # (Optional) Use organization and project names in export paths. Default: null.
 #     hourly:
 #       interval: 6                    # (Optional) Frequency in hours. Default: 1
 #       retention_unit: "days"         # (Optional) days. Default: "days"
@@ -82,7 +82,7 @@ variable "project_name" {
 #       retention_unit: "days"         # (Optional) days. Default: "days"
 #       retention_value: 7             # (Optional) Retention value. Default: 7
 #     weekly:
-#       interval: 1                    # (Optional) Day of week 1-7. Default: 1
+#       interval: 1                    # (Optional) Day of week (1=Monday … 7=Sunday). Default: 1
 #       retention_unit: "weeks"        # (Optional) weeks. Default: "weeks"
 #       retention_value: 4             # (Optional) Retention value. Default: 4
 #     monthly:
@@ -93,25 +93,30 @@ variable "project_name" {
 #       interval: 1                    # (Optional) Month of year 1-12. Default: 1
 #       retention_unit: "years"        # (Optional) years. Default: "years"
 #       retention_value: 2             # (Optional) Retention value. Default: 2
+#     # Opt in only when needed: a nonempty export block registers a destination even when backups are disabled.
+#     # Enable backups and auto_export to schedule automatic exports.
+#     # Set the export cloud explicitly or fall back to settings.cloud_provider, then AWS.
 #     export:
-#       cloud_provider: "GCP"          # (Optional) Override export cloud provider. Default: "GCP" for this module
-#       service_url: "gs://bucket"     # (Required for GCP) GCS bucket URL for backup export
-#       role_id: "role-id"             # (Required for GCP) Atlas GCP service account role ID
-#       bucket_name: ""                # (Required for AWS) S3 bucket name for backup export
-#       iam_role_id: ""                # (Required for AWS) IAM role ID (assumed role) for bucket access
-#       frequency_type: "daily"        # (Optional) hourly | daily | weekly | monthly. Default: "daily"
+#       cloud_provider: "AWS"
+#       bucket_name: "my-s3-bucket"  # Required for any destination; AWS expects the S3 bucket name.
+#       iam_role_id: "atlas-aws-role-id"  # Atlas Cloud Provider Access role for AWS.
+#     # For Azure export instead, use the container name, role_id and Azure Blob account service_url.
+#       frequency_type: "weekly"  # weekly, monthly, yearly, or daily with Atlas Support. Module default: "daily".
+#     # service_url is Azure Blob only, not a gs:// URL. Verify other destinations against your Atlas provider version.
+#     # Opt in only when needed. Enable backups and use a listed backup frequency and a distinct valid Atlas region.
+#     # Set the copy cloud explicitly or fall back to settings.cloud_provider, then AWS.
 #     copy:
-#       cloud_provider: "GCP"         # (Optional) Override copy cloud provider. Default: "GCP" for this module
-#       frequencies: []               # (Optional) Frequencies to copy. Default: []
-#       region_name: "CENTRAL_US"     # (Optional) Target Atlas region. Default: computed from GCP region
-#       copy_oplogs: false            # (Optional) Copy oplogs. Default: false
+#       cloud_provider: "GCP"
+#       frequencies: ["DAILY"]
+#       region_name: "EASTERN_US"  # Atlas region name, not the cloud-native name.
+#       copy_oplogs: false
 #   global:
 #     zone_name: "Zone 1"            # (Optional) Zone name for global clusters. Default: null
 #     zone_id: ""                    # (Optional) Zone ID for global clusters. Default: null
 #   regions:
 #     - backing_provider: "GCP"      # (Optional) AWS | GCP | AZURE. Default: null
 #       provider: "GCP"              # (Optional) AWS | GCP | AZURE | TENANT. Default: "TENANT"
-#       region: "CENTRAL_US"         # (Optional) Atlas region for GCP. Default: computed from GCP region
+#       region: "CENTRAL_US"  # Use an explicit Atlas region. The child only normalizes spelling: us-central1 becomes US_CENTRAL1, not CENTRAL_US.
 #       priority: 7                  # (Optional) Electable node priority 1-7. Default: 7
 #       electable:
 #         size: "M10"                # (Optional) Instance size. Default: "M2"
