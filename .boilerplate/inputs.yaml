@@ -1,53 +1,80 @@
-# Module configuration
+##
+# (c) 2021-2026
+#     Cloud Ops Works LLC - https://cloudops.works/
+#     Find us on:
+#       GitHub: https://github.com/cloudopsworks
+#       WebSite: https://cloudops.works
+#     Distributed Under Apache v2.0 License
+#
+
+## Module inputs
+# This file supplies the unit-specific values used by terragrunt.hcl.
+# Terragrunt injects is_hub, org, spoke_def and extra_tags separately.
+# Uncomment only the settings you need.
+# Keep Atlas credentials out of this file. The generated Atlas provider reads the AWS Secrets Manager configuration
+# from mongodb_atlas.secrets in global-inputs.yaml and uses the ambient AWS credentials to access it.
+# The Google provider supplies the deployment region; explicitly set the Atlas region (for example CENTRAL_US for us-central1).
+# Leave settings.admin_user.enabled false: this wrapper constructs a Google Secret Manager secret ID containing "/" (rejected by Google).
+# The optional project dependency supplies project_id. Otherwise set project_id or project_name here.
+#
+
+## Module configuration
 # Module-specific inputs for terraform-module-mongoatlas-gcp-cluster.
 # Variables injected automatically by the Terragrunt hierarchy (is_hub, spoke_def, org, extra_tags)
 # are intentionally omitted here.
+#
 
 name_prefix: ""  # (Optional) Prefix prepended to all resource names. Default: ""
-name: "my-cluster"  # (Optional) Base name for the MongoDB Atlas cluster. Default: ""
+name: "my-cluster"  # (Optional) Explicit Atlas cluster name. Default: "" (generate the name).
 
 project_id: ""  # (Optional) MongoDB Atlas project ID in which to create the cluster. Default: ""
-                # Either project_id or project_name must be provided when not using a
+                ## Either project_id or project_name must be provided when not using a
                 # dependency-generated project.
-project_name: ""  # (Optional) MongoDB Atlas project name; used to look up the project ID
-                  # when project_id is not supplied. Default: ""
+                #
+project_name: ""  # (Optional) Look up the project by name when project_id is empty. Default: "".
 
 run_hoop: false  # (Deprecated) No-op. Use hoop_connections output with terraform-module-hoop-connection instead. Default: false.
 
 settings:  # (Optional) Full cluster configuration object. Default: {}
   cluster_type: "REPLICASET"          # (Optional) Cluster topology. Values: REPLICASET | SHARDED | GEOSHARDED. Default: "REPLICASET"
-  major_version: 7.0                  # (Optional) MongoDB major version (e.g. 7.0, 6.0). Default: null (Atlas-managed)
+  major_version: "7.0"                  # (Optional) MongoDB major version (e.g. "7.0", "6.0"). Default: null (Atlas-managed)
   termination_protection: true        # (Optional) Prevent accidental cluster deletion. Default: null
   version_release: "LTS"             # (Optional) Release cadence. Values: LTS | CONTINUOUS. Default: "LTS"
   encryption_at_rest_enabled: false   # (Optional) Enable encryption at rest via a KMS provider. Default: false
-  encryption_at_rest_provider: "GCP"  # (Optional) KMS provider for encryption at rest. Values: AWS | GCP | AZURE. Default: "GCP"
+  encryption_at_rest_provider: "GCP"  # (Optional) KMS provider for encryption at rest. The child falls back to AWS when enabled and this setting is omitted.
   cloud_provider: "GCP"               # (Optional) Default cloud provider for backup export/copy operations.
-                                      # Values: AWS | GCP | AZURE. Default: "GCP" for this module.
+                                      ## The child falls back to AWS if this setting and the per-operation provider are omitted.
                                       # Can be overridden per resource in backup.export or backup.copy.
+                                      #
 
   bi_connector:
     enabled: false                    # (Optional) Enable MongoDB BI Connector. Default: false
     read_preference: "secondary"      # (Optional) BI Connector read preference.
-                                      # Values: primary | secondary | primaryPreferred | secondaryPreferred | nearest
+                                      ## Values: primary | secondary | primaryPreferred | secondaryPreferred | nearest
+                                      #
 
   admin_user:
-    enabled: false                    # (Optional) Create an Atlas admin database user. Default: false
+    enabled: false                    # (Optional) Keep false until the module uses a valid Secret Manager secret ID. Default: false
     username: "admin"                 # (Optional) Admin username. Default: auto-generated from cluster name
     auth_database: "admin"            # (Optional) Authentication database. Default: "admin"
-    use_external_rotation: false      # (Optional) Delegate password rotation to an external manager. Default: false
-    rotation_lambda_name: ""          # (Optional) External rotator identifier (e.g. Lambda function name for AWS).
-                                      # Required when use_external_rotation is true. Default: ""
-    rotation_period: 90               # (Optional) External rotation schedule period in days. Default: 90
-    rotation_duration: "1h"           # (Optional) Maximum duration for the external rotator to complete. Default: "1h"
+    use_external_rotation: false      # (Optional) Legacy flag; it does not control rotation.
+    rotation_lambda_name: ""          # Keep empty for timed rotation. A nonempty value disables the core timer.
+                                      ## This wrapper does not create a Lambda rotator.
+                                      #
+    rotation_period: 90               # AWS wrapper Lambda option; not used by this wrapper.
+    rotation_duration: "1h"           # AWS wrapper Lambda option; not used by this wrapper.
     password_rotation_period: 90      # (Optional) Terraform-managed time_rotating period in days.
-                                      # Used when use_external_rotation is false. Default: 90
+                                      ## Used when rotation_lambda_name is empty. Default: 90
+                                      #
     kms_key_id: ""                    # (Optional) Google KMS crypto key resource name used to encrypt the
-                                      # Secret Manager secret (CMEK). Format:
+                                      ## Secret Manager secret (CMEK). Format:
                                       # projects/<project>/locations/<region>/keyRings/<ring>/cryptoKeys/<key>
                                       # Default: "" (Google-managed key)
+                                      #
     secret_replication_locations: []  # (Optional) List of GCP regions for user-managed Secret Manager
-                                      # replication. Empty list uses automatic (multi-region) replication.
+                                      ## replication. Empty list uses automatic (multi-region) replication.
                                       # Example: ["us-central1", "us-east1"]. Default: []
+                                      #
 
   advanced:
     default_write_concern: "majority" # (Optional) Default write concern. Default: null
@@ -67,7 +94,7 @@ settings:  # (Optional) Full cluster configuration object. Default: {}
     minute_of_hour: 0                # (Optional) Minute of the backup window (0-59). Default: 0
     restore_window_days: 1           # (Optional) Number of days for restore window. Default: 1
     auto_export: false               # (Optional) Automatically export snapshots to cloud storage. Default: null
-    export_prefix: false             # (Optional) Use org and group names in snapshot export prefix. Default: null
+    export_prefix: false  # (Optional) Boolean: use organization and project names instead of IDs in export prefixes. Default: null.
     hourly:
       interval: 6                    # (Optional) Hourly snapshot interval in hours. Default: 1
       retention_unit: "days"         # (Optional) Retention unit. Values: days. Default: "days"
@@ -88,22 +115,27 @@ settings:  # (Optional) Full cluster configuration object. Default: {}
       interval: 1                    # (Optional) Month of year for yearly snapshot (1-12). Default: 1
       retention_unit: "years"        # (Optional) Retention unit. Values: years. Default: "years"
       retention_value: 2             # (Optional) Number of years to keep yearly snapshots. Default: 2
-    export:
-      cloud_provider: "GCP"         # (Optional) Cloud provider for snapshot export bucket. Default: "GCP"
-                                    # Values: AWS | GCP | AZURE
-      service_url: "gs://bucket"    # (Required for GCP/AZURE) Service URL for the export bucket.
-                                    # GCP format: gs://<bucket-name>
-      role_id: "role-id"            # (Required for GCP/AZURE) Atlas service account role ID for bucket access.
-      bucket_name: ""               # (Required for AWS) S3 bucket name for backup export. Default: ""
-      iam_role_id: ""               # (Required for AWS) IAM role ID (assumed role) for S3 bucket access. Default: ""
-      frequency_type: "daily"       # (Optional) Export frequency. Values: hourly | daily | weekly | monthly. Default: "daily"
-    copy:
-      cloud_provider: "GCP"         # (Optional) Cloud provider for snapshot copy. Default: "GCP"
-                                    # Values: AWS | GCP | AZURE
-      frequencies: []               # (Optional) List of snapshot frequencies to copy. Default: []
-      region_name: "CENTRAL_US"     # (Optional) Target Atlas region name for copied snapshots.
-                                    # GCP region us-central1 maps to CENTRAL_US. Default: computed from GCP region
-      copy_oplogs: false            # (Optional) Include oplog data in copied snapshots. Default: false
+    ## Optional backup export. A nonempty block registers a destination even if backup.enabled is false.
+    # Set each required value and enable backups and auto_export to schedule automatic exports.
+    # The child uses settings.cloud_provider or AWS if export.cloud_provider is omitted.
+    # For destination support and required fields, check the installed MongoDB Atlas provider version.
+    # See https://registry.terraform.io/providers/mongodb/mongodbatlas/2.1.0/docs/resources/cloud_backup_snapshot_export_bucket
+    # export:
+      # cloud_provider: "AWS"
+      # bucket_name: "my-s3-bucket"  # Required for any destination; AWS expects the S3 bucket name.
+      # iam_role_id: "atlas-aws-role-id"  # Atlas Cloud Provider Access role ID (AWS).
+      # For Azure instead, use the container name as bucket_name, plus role_id and the Azure Blob account service_url.
+      # service_url is for Azure Blob only; do not use a gs:// URL. Verify non-AWS/Azure support with your provider version.
+      # frequency_type: "weekly"  # weekly, monthly, or yearly; daily requires Atlas Support and is the module fallback.
+
+    ## Cross-region backup copy (opt-in). Uncomment only if you want to copy snapshots.
+    # Enable backups and set a nonempty frequency list and a different valid Atlas region.
+    # Set the provider explicitly; otherwise the child uses settings.cloud_provider or AWS.
+    # copy:
+      # cloud_provider: "GCP"
+      # frequencies: ["DAILY"]  # Match a frequency in your enabled backup schedule.
+      # region_name: "EASTERN_US"  # Use the Atlas region name, not the cloud-native name.
+      # copy_oplogs: false
 
   global:
     zone_name: "Zone 1"            # (Optional) Zone name for global cluster sharding. Default: null
@@ -112,9 +144,10 @@ settings:  # (Optional) Full cluster configuration object. Default: {}
   regions:
     - backing_provider: "GCP"      # (Optional) Underlying cloud provider for TENANT clusters. Values: AWS | GCP | AZURE. Default: null
       provider: "GCP"              # (Optional) Atlas cloud provider. Values: AWS | GCP | AZURE | TENANT. Default: "TENANT"
-      region: "CENTRAL_US"         # (Optional) Atlas region name for the node.
-                                   # GCP region format us-central1 is auto-converted to CENTRAL_US.
-                                   # Default: computed from data.google_client_config.current.region
+      region: "CENTRAL_US"         # Atlas region name for the node; set explicitly for GCP.
+                                   ## Native us-central1 becomes US_CENTRAL1, not CENTRAL_US; the child does not translate region names.
+                                   # Set a valid Atlas name such as CENTRAL_US.
+                                   #
       priority: 7                  # (Optional) Electable node election priority (1-7, 7=highest). Default: 7
       electable:
         size: "M10"                # (Optional) Instance size for electable nodes. Default: "M2"
@@ -153,5 +186,6 @@ settings:  # (Optional) Full cluster configuration object. Default: {}
     tags: {}                                    # (Optional) Tags map for the Hoop connection. Default: {}.
     access_control: []                          # (Optional) Access control group list. Default: [].
     import: false                               # (Optional) Import existing Hoop connection instead of creating. Default: false.
-    # Generated connection name (enterprise mode): mongo-db-<cluster-name>-ow
+    ## Generated connection name (enterprise mode): mongo-db-<cluster-name>-ow
     # Pass hoop_connections output directly to terraform-module-hoop-connection as the `connections` input.
+    #
