@@ -1,12 +1,3 @@
-##
-# (c) 2021-2026
-#     Cloud Ops Works LLC - https://cloudops.works/
-#     Find us on:
-#       GitHub: https://github.com/cloudopsworks
-#       WebSite: https://cloudops.works
-#     Distributed Under Apache v2.0 License
-#
-
 ## Module inputs
 # This file supplies the unit-specific values used by terragrunt.hcl.
 # Terragrunt injects is_hub, org, spoke_def and extra_tags separately.
@@ -120,6 +111,7 @@ settings:  # (Optional) Full cluster configuration object. Default: {}
     # The child uses settings.cloud_provider or AWS if export.cloud_provider is omitted.
     # For destination support and required fields, check the installed MongoDB Atlas provider version.
     # See https://registry.terraform.io/providers/mongodb/mongodbatlas/2.1.0/docs/resources/cloud_backup_snapshot_export_bucket
+    #
     # export:
       # cloud_provider: "AWS"
       # bucket_name: "my-s3-bucket"  # Required for any destination; AWS expects the S3 bucket name.
@@ -131,6 +123,7 @@ settings:  # (Optional) Full cluster configuration object. Default: {}
     ## Cross-region backup copy (opt-in). Uncomment only if you want to copy snapshots.
     # Enable backups and set a nonempty frequency list and a different valid Atlas region.
     # Set the provider explicitly; otherwise the child uses settings.cloud_provider or AWS.
+    #
     # copy:
       # cloud_provider: "GCP"
       # frequencies: ["DAILY"]  # Match a frequency in your enabled backup schedule.
